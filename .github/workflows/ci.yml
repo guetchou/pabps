@@ -1,0 +1,239 @@
+# =============================================================================
+# PABPS — Pipeline CI
+# Lint + Tests backend & frontend + Build images Docker
+# =============================================================================
+
+name: CI
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "20"
+  REGISTRY: ghcr.io
+  IMAGE_NAME_BACKEND: ${{ github.repository }}/backend
+  IMAGE_NAME_FRONTEND: ${{ github.repository }}/frontend
+
+jobs:
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Backend : Lint + Tests
+  # ──────────────────────────────────────────────────────────────────────────
+  backend-quality:
+    name: Backend — Qualité & Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pabps_test
+          POSTGRES_USER: pabps_user
+          POSTGRES_PASSWORD: test_password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configuration Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements/*.txt
+
+      - name: Installation des dépendances
+        working-directory: backend
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements/development.txt
+
+      - name: Lint avec Ruff
+        working-directory: backend
+        run: ruff check .
+
+      - name: Formatage avec Black (vérification)
+        working-directory: backend
+        run: black --check .
+
+      - name: Vérification types (mypy)
+        working-directory: backend
+        run: mypy apps/ --ignore-missing-imports
+        continue-on-error: true  # Non bloquant en phase initiale
+
+      - name: Tests Django
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.development
+          DATABASE_URL: postgresql://pabps_user:test_password@localhost:5432/pabps_test
+          DJANGO_SECRET_KEY: ci-test-secret-key-not-for-production-use
+          REDIS_URL: ""
+          MINIO_ENDPOINT: ""
+        run: |
+          python -m pytest --cov=apps --cov-report=xml --tb=short -q
+        continue-on-error: true  # Les tests unitaires seront ajoutés progressivement
+
+      - name: Vérification migrations
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.development
+          DATABASE_URL: postgresql://pabps_user:test_password@localhost:5432/pabps_test
+          DJANGO_SECRET_KEY: ci-test-secret-key-not-for-production-use
+        run: |
+          python manage.py migrate --check || python manage.py migrate
+          python manage.py check --deploy 2>&1 | grep -v "DEBUG" || true
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Frontend : Lint + Type-check + Build
+  # ──────────────────────────────────────────────────────────────────────────
+  frontend-quality:
+    name: Frontend — Qualité & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configuration Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installation des dépendances
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint ESLint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Vérification TypeScript
+        working-directory: frontend
+        run: npm run type-check
+
+      - name: Build Next.js
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+          NEXT_PUBLIC_SITE_URL: https://www.pabps.cg
+        run: npm run build
+
+      - name: Tests
+        working-directory: frontend
+        run: npm run test -- --passWithNoTests
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Build des images Docker
+  # ──────────────────────────────────────────────────────────────────────────
+  docker-build:
+    name: Build images Docker
+    runs-on: ubuntu-latest
+    needs: [backend-quality, frontend-quality]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Connexion au registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Metadata image backend
+        id: meta-backend
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build & Push Backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          target: production
+          push: true
+          tags: ${{ steps.meta-backend.outputs.tags }}
+          labels: ${{ steps.meta-backend.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Metadata image frontend
+        id: meta-frontend
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build & Push Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          target: production
+          push: true
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.pabps.cg
+            NEXT_PUBLIC_SITE_URL=https://www.pabps.cg
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Scan de sécurité
+  # ──────────────────────────────────────────────────────────────────────────
+  security-scan:
+    name: Scan de sécurité
+    runs-on: ubuntu-latest
+    needs: [docker-build]
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Scan Trivy — Backend
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}:latest
+          format: sarif
+          output: trivy-backend.sarif
+          severity: HIGH,CRITICAL
+        continue-on-error: true
+
+      - name: Upload résultats Trivy
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-backend.sarif
+        if: always()
+        continue-on-error: true

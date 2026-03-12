@@ -1,0 +1,344 @@
+{% extends "wagtailadmin/base.html" %}
+
+{% block titletag %}{{ title }}{% endblock %}
+
+{% block extra_css %}
+  {{ block.super }}
+  <style>
+    .ops-grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); margin-bottom:24px; }
+    .ops-card, .ops-panel { background:#fff; border:1px solid #d9e2ec; border-radius:16px; }
+    .ops-card { padding:18px; }
+    .ops-card h3, .ops-kicker { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:#486581; }
+    .ops-card strong { font-size:30px; color:#102a43; }
+    .ops-panel { margin-top:24px; overflow:hidden; }
+    .ops-panel-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:18px 20px; border-bottom:1px solid #e6edf3; }
+    .ops-table { width:100%; border-collapse:collapse; }
+    .ops-table th, .ops-table td { padding:14px 16px; border-top:1px solid #eef2f6; vertical-align:top; }
+    .ops-table th { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#486581; background:#f8fbfd; }
+    .ops-badge { display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+    .ops-badge--ok { background:#e3f9e5; color:#207227; }
+    .ops-badge--watch { background:#fff3cd; color:#8d6b00; }
+    .ops-badge--danger { background:#fde8e8; color:#b42318; }
+    .ops-badge--neutral { background:#eef2f6; color:#334e68; }
+    .ops-actions, .ops-filters { display:grid; gap:8px; }
+    .ops-actions { grid-template-columns:repeat(2,minmax(120px,1fr)); }
+    .ops-filters { grid-template-columns:repeat(4,minmax(150px,1fr)); }
+    .ops-actions input, .ops-actions select, .ops-filters input, .ops-filters select { width:100%; }
+    .ops-meta { color:#52606d; font-size:12px; line-height:1.5; }
+    .ops-links { display:flex; gap:10px; flex-wrap:wrap; }
+    .ops-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid #eef2f6; background:#f8fbfd; }
+    .ops-toolbar form { display:flex; align-items:end; gap:8px; flex-wrap:wrap; }
+    .ops-select-cell { width:40px; }
+    .ops-activity-list { list-style:none; margin:0; padding:0; }
+    .ops-activity-list li { padding:14px 20px; border-top:1px solid #eef2f6; }
+    .ops-activity-list li:first-child { border-top:none; }
+    .ops-activity-meta { color:#7b8794; font-size:12px; margin-top:4px; }
+    @media (max-width: 1200px) {
+      .ops-actions, .ops-filters { grid-template-columns:1fr 1fr; }
+    }
+    @media (max-width: 960px) {
+      .ops-actions, .ops-filters { grid-template-columns:1fr; }
+      .ops-toolbar { align-items:stretch; flex-direction:column; }
+      .ops-table, .ops-table tbody, .ops-table tr, .ops-table td, .ops-table th { display:block; width:100%; }
+      .ops-table thead { display:none; }
+      .ops-table td { border-top:none; border-bottom:1px solid #eef2f6; }
+      .ops-select-cell { width:auto; }
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <header class="w-header w-header--hasform">
+    <div class="row">
+      <div class="left">
+        <div class="col">
+          <h1 class="w-header__title">{{ title }}</h1>
+          <div class="ops-links" style="margin-top:8px;">
+            <a href="{{ carrier_list_url }}">Voir toutes les compagnies</a>
+            <a href="{{ movement_list_url }}">Voir toutes les rotations</a>
+            <a href="{{ carrier_export_url }}">Exporter compagnies CSV</a>
+            <a href="{{ movement_export_url }}">Exporter rotations CSV</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="nice-padding">
+    <div class="ops-grid">
+      <div class="ops-card"><h3>Compagnies publiees</h3><strong>{{ stats.carrier_total }}</strong></div>
+      <div class="ops-card"><h3>Fiches a renouveler</h3><strong>{{ stats.carrier_renew }}</strong></div>
+      <div class="ops-card"><h3>Fiches expirees</h3><strong>{{ stats.carrier_expired }}</strong></div>
+      <div class="ops-card"><h3>Fiches compagnies a verifier</h3><strong>{{ stats.carrier_stale }}</strong></div>
+      <div class="ops-card"><h3>Rotations publiees</h3><strong>{{ stats.movement_total }}</strong></div>
+      <div class="ops-card"><h3>Rotations urgentes</h3><strong>{{ stats.movement_urgent }}</strong></div>
+      <div class="ops-card"><h3>Rotations obsolescentes</h3><strong>{{ stats.movement_stale }}</strong></div>
+      <div class="ops-card"><h3>Bateaux a quai</h3><strong>{{ stats.movement_quay }}</strong></div>
+    </div>
+
+    <section class="ops-panel">
+      <div class="ops-panel-header">
+        <div>
+          <h2 style="margin:0;">Compagnies fluviales</h2>
+          <p class="ops-meta" style="margin:6px 0 0;">Filtres, mise a jour rapide et actions groupees sur les fiches compagnies publiees dans le trafic fluvial.</p>
+        </div>
+      </div>
+
+      <div class="ops-toolbar">
+        <form method="get">
+          <div class="ops-filters">
+            <div>{{ carrier_filter_form.q.label_tag }}{{ carrier_filter_form.q }}</div>
+            <div>{{ carrier_filter_form.service_type.label_tag }}{{ carrier_filter_form.service_type }}</div>
+            <div>{{ carrier_filter_form.validity.label_tag }}{{ carrier_filter_form.validity }}</div>
+            <div>{{ carrier_filter_form.freshness.label_tag }}{{ carrier_filter_form.freshness }}</div>
+          </div>
+          <input type="hidden" name="movement-q" value="{{ movement_filters.q }}">
+          <input type="hidden" name="movement-board_view" value="{{ movement_filters.board_view }}">
+          <input type="hidden" name="movement-service_mode" value="{{ movement_filters.service_mode }}">
+          <input type="hidden" name="movement-commercial_status" value="{{ movement_filters.commercial_status }}">
+          <input type="hidden" name="movement-status" value="{{ movement_filters.status }}">
+          <input type="hidden" name="movement-alert_level" value="{{ movement_filters.alert_level }}">
+          <input type="hidden" name="movement-freshness" value="{{ movement_filters.freshness }}">
+          <button type="submit" class="button button-secondary">Filtrer</button>
+          <a href="{% url 'core_operations_dashboard' %}" class="button button-small">Reinitialiser</a>
+        </form>
+
+        <form id="carrier-bulk-form" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action_type" value="carrier_bulk">
+          <input type="hidden" name="next" value="{{ current_path }}">
+          <label>
+            <span class="ops-kicker">Action groupee</span><br>
+            <select name="bulk_action">
+              {% for value, label in bulk_carrier_actions %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="submit" class="button button-primary">Appliquer a la selection</button>
+        </form>
+      </div>
+
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="ops-select-cell">Sel.</th>
+            <th>Compagnie</th>
+            <th>Statut</th>
+            <th>Contacts</th>
+            <th>Action rapide</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in carrier_rows %}
+            <tr>
+              <td class="ops-select-cell">
+                <input form="carrier-bulk-form" type="checkbox" name="selected_carriers" value="{{ row.carrier.pk }}">
+              </td>
+              <td>
+                <strong>{{ row.carrier.name }}</strong>
+                <div class="ops-meta">
+                  {{ row.carrier.route }}<br>
+                  Agrement: {{ row.carrier.license_reference|default:"Non renseigne" }}<br>
+                  Zone: {{ row.carrier.service_area|default:"Non renseignee" }}
+                </div>
+                <div class="ops-links" style="margin-top:8px;">
+                  <a href="{{ row.edit_url }}">Edition detaillee</a>
+                </div>
+              </td>
+              <td>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <span class="ops-badge {% if row.validity_status == 'valide' %}ops-badge--ok{% elif row.validity_status == 'a_renouveler' %}ops-badge--watch{% elif row.validity_status == 'expire' %}ops-badge--danger{% else %}ops-badge--neutral{% endif %}">
+                    {{ row.validity_label }}
+                  </span>
+                  <span class="ops-badge {% if row.freshness_status == 'fresh' %}ops-badge--ok{% elif row.freshness_status == 'watch' %}ops-badge--watch{% else %}ops-badge--danger{% endif %}">
+                    {{ row.freshness_label }}
+                  </span>
+                </div>
+                <div class="ops-meta" style="margin-top:8px;">
+                  Derniere verification: {{ row.carrier.last_verified_at|default:row.carrier.updated_at }}<br>
+                  Canal: {{ row.carrier.get_update_channel_display }}<br>
+                  Confiance: {{ row.carrier.get_data_confidence_display }}
+                </div>
+              </td>
+              <td class="ops-meta">
+                {{ row.carrier.contact_phone|default:"-" }}<br>
+                {{ row.carrier.contact_email|default:"-" }}<br>
+                Urgence: {{ row.carrier.emergency_phone|default:"-" }}
+              </td>
+              <td>
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action_type" value="carrier">
+                  <input type="hidden" name="next" value="{{ current_path }}">
+                  {{ row.form.carrier_id }}
+                  <div class="ops-actions">
+                    <div>{{ row.form.validity_end.label_tag }}{{ row.form.validity_end }}</div>
+                    <div>{{ row.form.data_confidence.label_tag }}{{ row.form.data_confidence }}</div>
+                    <div>{{ row.form.update_channel.label_tag }}{{ row.form.update_channel }}</div>
+                    <div>{{ row.form.safety_note.label_tag }}{{ row.form.safety_note }}</div>
+                  </div>
+                  <button type="submit" class="button button-primary" style="margin-top:10px;">Enregistrer et verifier</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5">Aucune compagnie disponible.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="ops-panel">
+      <div class="ops-panel-header">
+        <div>
+          <h2 style="margin:0;">Suivi des bateaux</h2>
+          <p class="ops-meta" style="margin:6px 0 0;">Filtres par vue, service, statuts et fraicheur, plus actions groupees de pointage.</p>
+        </div>
+      </div>
+
+      <div class="ops-toolbar">
+        <form method="get">
+          <div class="ops-filters">
+            <div>{{ movement_filter_form.q.label_tag }}{{ movement_filter_form.q }}</div>
+            <div>{{ movement_filter_form.board_view.label_tag }}{{ movement_filter_form.board_view }}</div>
+            <div>{{ movement_filter_form.service_mode.label_tag }}{{ movement_filter_form.service_mode }}</div>
+            <div>{{ movement_filter_form.commercial_status.label_tag }}{{ movement_filter_form.commercial_status }}</div>
+            <div>{{ movement_filter_form.status.label_tag }}{{ movement_filter_form.status }}</div>
+            <div>{{ movement_filter_form.alert_level.label_tag }}{{ movement_filter_form.alert_level }}</div>
+            <div>{{ movement_filter_form.freshness.label_tag }}{{ movement_filter_form.freshness }}</div>
+          </div>
+          <input type="hidden" name="q" value="{{ carrier_filters.q }}">
+          <input type="hidden" name="service_type" value="{{ carrier_filters.service_type }}">
+          <input type="hidden" name="validity" value="{{ carrier_filters.validity }}">
+          <input type="hidden" name="freshness" value="{{ carrier_filters.freshness }}">
+          <button type="submit" class="button button-secondary">Filtrer</button>
+        </form>
+
+        <form id="movement-bulk-form" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action_type" value="movement_bulk">
+          <input type="hidden" name="next" value="{{ current_path }}">
+          <label>
+            <span class="ops-kicker">Action groupee</span><br>
+            <select name="bulk_action">
+              {% for value, label in bulk_movement_actions %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="submit" class="button button-primary">Appliquer a la selection</button>
+        </form>
+      </div>
+
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="ops-select-cell">Sel.</th>
+            <th>Rotation</th>
+            <th>Statut</th>
+            <th>Horaires</th>
+            <th>Action rapide</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in movement_rows %}
+            <tr>
+              <td class="ops-select-cell">
+                <input form="movement-bulk-form" type="checkbox" name="selected_movements" value="{{ row.movement.pk }}">
+              </td>
+              <td>
+                <strong>{{ row.movement.vessel_name }}</strong>
+                <div class="ops-meta">
+                  {{ row.movement.get_board_view_display }} · {{ row.movement.get_service_mode_display }}<br>
+                  {{ row.movement.departure_port }} -> {{ row.movement.arrival_port }}<br>
+                  Operateur: {{ row.movement.operator|default:"Non renseigne" }}<br>
+                  {{ row.movement.cargo_notes|default:"Aucune note cargaison" }}
+                </div>
+                <div class="ops-links" style="margin-top:8px;">
+                  <a href="{{ row.edit_url }}">Edition detaillee</a>
+                </div>
+              </td>
+              <td>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  {% if row.movement.commercial_status %}
+                    <span class="ops-badge {% if row.movement.commercial_status == 'annule' %}ops-badge--danger{% elif row.movement.commercial_status == 'retarde' %}ops-badge--watch{% else %}ops-badge--neutral{% endif %}">
+                      {{ row.movement.get_commercial_status_display }}
+                    </span>
+                  {% endif %}
+                  <span class="ops-badge {% if row.movement.status == 'a_quai' or row.movement.status == 'arrive' %}ops-badge--ok{% elif row.movement.status == 'programme' or row.movement.status == 'pret_depart' %}ops-badge--watch{% elif row.movement.alert_level == 'urgent' %}ops-badge--danger{% else %}ops-badge--neutral{% endif %}">
+                    {{ row.movement.get_status_display }}
+                  </span>
+                  <span class="ops-badge {% if row.movement.alert_level == 'urgent' %}ops-badge--danger{% elif row.movement.alert_level == 'attention' %}ops-badge--watch{% else %}ops-badge--neutral{% endif %}">
+                    {{ row.movement.get_alert_level_display }}
+                  </span>
+                  <span class="ops-badge {% if row.freshness_status == 'fresh' %}ops-badge--ok{% elif row.freshness_status == 'watch' %}ops-badge--watch{% else %}ops-badge--danger{% endif %}">
+                    {{ row.freshness_label }}
+                  </span>
+                </div>
+                <div class="ops-meta" style="margin-top:8px;">
+                  Dernier pointage: {{ row.movement.last_reported_at|default:row.movement.updated_at }}<br>
+                  Canal: {{ row.movement.get_update_channel_display }}<br>
+                  Confiance: {{ row.movement.get_data_confidence_display }}
+                </div>
+              </td>
+              <td class="ops-meta">
+                Dep. prevu: {{ row.movement.scheduled_departure|default:"-" }}<br>
+                Dep. estime: {{ row.movement.estimated_departure|default:"-" }}<br>
+                Arr. estimee: {{ row.movement.estimated_arrival|default:"-" }}<br>
+                Note: {{ row.movement.status_note|default:"Aucune" }}
+              </td>
+              <td>
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action_type" value="movement">
+                  <input type="hidden" name="next" value="{{ current_path }}">
+                  {{ row.form.movement_id }}
+                  <div class="ops-actions">
+                    <div>{{ row.form.board_view.label_tag }}{{ row.form.board_view }}</div>
+                    <div>{{ row.form.service_mode.label_tag }}{{ row.form.service_mode }}</div>
+                    <div>{{ row.form.commercial_status.label_tag }}{{ row.form.commercial_status }}</div>
+                    <div>{{ row.form.status.label_tag }}{{ row.form.status }}</div>
+                    <div>{{ row.form.alert_level.label_tag }}{{ row.form.alert_level }}</div>
+                    <div>{{ row.form.data_confidence.label_tag }}{{ row.form.data_confidence }}</div>
+                    <div>{{ row.form.update_channel.label_tag }}{{ row.form.update_channel }}</div>
+                    <div style="grid-column:1/-1;">{{ row.form.status_note.label_tag }}{{ row.form.status_note }}</div>
+                  </div>
+                  <button type="submit" class="button button-primary" style="margin-top:10px;">Enregistrer et pointer maintenant</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5">Aucune rotation disponible.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="ops-panel">
+      <div class="ops-panel-header">
+        <div>
+          <h2 style="margin:0;">Activite recente</h2>
+          <p class="ops-meta" style="margin:6px 0 0;">Dernieres fiches mises a jour ou re-verifiees dans le CMS operationnel.</p>
+        </div>
+      </div>
+      <ul class="ops-activity-list">
+        {% for item in activity_items %}
+          <li>
+            <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+              <div>
+                <strong>{{ item.title }}</strong>
+                <div class="ops-activity-meta">
+                  {{ item.section }} · {{ item.detail }}
+                </div>
+              </div>
+              <a href="{{ item.edit_url }}">Ouvrir</a>
+            </div>
+          </li>
+        {% empty %}
+          <li>Aucune activite recente.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,83 @@
+# =============================================================================
+# PABPS — Pipeline Déploiement Production
+# Déploiement automatique sur push sur main après validation CI
+# =============================================================================
+
+name: Deploy Production
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy:
+    name: Déploiement production
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+
+    environment:
+      name: production
+      url: https://www.pabps.cg
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Déploiement via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.PROD_SERVER_HOST }}
+          username: ${{ secrets.PROD_SERVER_USER }}
+          key: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+          port: ${{ secrets.PROD_SERVER_PORT || 22 }}
+          timeout: 300s
+          script: |
+            set -e
+            cd /opt/pabps-portail
+
+            echo "=== Mise à jour du code ==="
+            git pull origin main
+
+            echo "=== Pull des nouvelles images ==="
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+
+            echo "=== Déploiement backend avec zero-downtime ==="
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps backend
+
+            echo "=== Migrations base de données ==="
+            docker compose exec -T backend python manage.py migrate --noinput
+
+            echo "=== Collecte fichiers statiques ==="
+            docker compose exec -T backend python manage.py collectstatic --noinput
+
+            echo "=== Déploiement frontend ==="
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps frontend
+
+            echo "=== Rechargement Nginx ==="
+            docker compose exec -T nginx nginx -s reload
+
+            echo "=== Vérification santé ==="
+            sleep 10
+            curl -f http://localhost/api/v1/health/ || exit 1
+
+            echo "=== Déploiement terminé avec succès ==="
+
+      - name: Notification succès
+        if: success()
+        run: echo "Déploiement production réussi ✓"
+
+      - name: Rollback en cas d'échec
+        if: failure()
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.PROD_SERVER_HOST }}
+          username: ${{ secrets.PROD_SERVER_USER }}
+          key: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+          script: |
+            cd /opt/pabps-portail
+            echo "=== ROLLBACK ==="
+            # Revenir à la version précédente (image sha précédente)
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+            echo "Rollback effectué"

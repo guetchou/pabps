@@ -1,0 +1,350 @@
+/* =============================================================================
+   PABPS — Styles globaux
+   Design system institutionnel
+   ============================================================================= */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Variables CSS (Design Tokens) ─────────────────────────────────────────── */
+:root {
+  /* Couleurs principales */
+  --color-navy: #0A2342;
+  --color-navy-light: #163E78;
+  --color-blue: #1565C0;
+  --color-blue-light: #1E88E5;
+  --color-gold: #B8860B;
+  --color-gold-light: #D4A017;
+  --color-teal: #0D6E6E;
+
+  /* Fonds */
+  --bg-site: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --bg-section-alt: #F1F5F9;
+
+  /* Textes */
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --text-inverse: #FFFFFF;
+
+  /* Bordures */
+  --border-default: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* Espacements de section */
+  --section-padding-y: clamp(3rem, 6vw, 6rem);
+  --container-padding-x: clamp(1rem, 5vw, 2rem);
+
+  /* Header height */
+  --header-height: 80px;
+}
+
+/* ─── Reset & Base ───────────────────────────────────────────────────────────── */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-white text-pabps-gray-900 font-sans antialiased;
+    line-height: 1.7;
+    background-color: #ffffff;
+    color: var(--text-primary);
+  }
+
+  /* Focus visible accessible (AA) */
+  :focus-visible {
+    outline: 3px solid var(--color-blue);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  /* Skip link pour accessibilité */
+  .skip-link {
+    @apply sr-only focus:not-sr-only;
+    @apply fixed top-4 left-4 z-[9999];
+    @apply bg-pabps-navy text-white px-4 py-2 rounded-lg font-medium;
+    @apply focus:outline-none focus:ring-2 focus:ring-white;
+  }
+
+  /* Titres */
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-semibold leading-tight text-pabps-navy-800;
+    letter-spacing: -0.01em;
+  }
+
+  /* Liens */
+  a {
+    @apply text-pabps-blue-800 transition-colors duration-200;
+  }
+
+  a:hover {
+    @apply text-pabps-navy;
+  }
+
+  /* Images */
+  img, video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* Sélection de texte */
+  ::selection {
+    background-color: rgba(21, 101, 192, 0.2);
+    color: var(--color-navy);
+  }
+}
+
+/* ─── Composants réutilisables ───────────────────────────────────────────────── */
+@layer components {
+
+  /* Conteneur principal */
+  .container-site {
+    @apply mx-auto w-full px-4 sm:px-6 lg:px-8;
+    max-width: 1280px;
+  }
+
+  .container-narrow {
+    @apply mx-auto w-full px-4 sm:px-6 lg:px-8;
+    max-width: 900px;
+  }
+
+  /* Section padding standard */
+  .section-py {
+    padding-top: var(--section-padding-y);
+    padding-bottom: var(--section-padding-y);
+  }
+
+  .section-py-sm {
+    @apply py-12 md:py-16;
+  }
+
+  /* Labels de catégorie */
+  .category-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1;
+    @apply text-xs font-semibold uppercase tracking-wide;
+    @apply rounded-full border;
+    letter-spacing: 0.06em;
+  }
+
+  /* Carte institutionnelle */
+  .card-institutional {
+    @apply bg-white rounded-2xl border border-gray-100;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    @apply transition-all duration-300;
+  }
+  .card-institutional:hover {
+    box-shadow: 0 12px 32px rgba(10,35,66,0.12), 0 2px 6px rgba(10,35,66,0.06);
+    @apply -translate-y-0.5;
+  }
+
+  /* Carte gradient */
+  .card-gradient-header {
+    @apply bg-white rounded-2xl overflow-hidden border border-gray-100;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    @apply transition-all duration-300;
+  }
+  .card-gradient-header:hover {
+    box-shadow: 0 16px 40px rgba(10,35,66,0.14);
+    @apply -translate-y-1;
+  }
+
+  /* Bouton primaire */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2;
+    @apply bg-pabps-navy text-white font-bold;
+    @apply px-6 py-3 rounded-xl;
+    @apply hover:bg-pabps-blue-800 active:bg-pabps-navy-900;
+    @apply transition-all duration-200;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pabps-blue-600 focus-visible:ring-offset-2;
+    box-shadow: 0 2px 8px rgba(10,35,66,0.20);
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2;
+    @apply border-2 border-pabps-navy text-pabps-navy font-bold;
+    @apply px-6 py-3 rounded-xl;
+    @apply hover:bg-pabps-navy hover:text-white;
+    @apply transition-all duration-200;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pabps-navy focus-visible:ring-offset-2;
+  }
+
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-2;
+    @apply bg-pabps-gold text-white font-bold;
+    @apply px-6 py-3 rounded-xl;
+    @apply hover:bg-amber-500 active:bg-pabps-gold-950;
+    @apply transition-all duration-200;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pabps-gold focus-visible:ring-offset-2;
+  }
+
+  /* Divider décoratif */
+  .section-divider {
+    @apply w-16 h-1 rounded-full;
+    background: linear-gradient(90deg, var(--color-navy), var(--color-blue));
+  }
+
+  /* Titre de section institutionnel */
+  .section-title {
+    @apply text-3xl md:text-4xl font-bold text-pabps-navy-800 leading-tight;
+    letter-spacing: -0.02em;
+  }
+
+  .section-subtitle {
+    @apply text-lg text-pabps-gray-600 leading-relaxed;
+  }
+
+  /* Input de formulaire */
+  .form-input {
+    @apply w-full px-4 py-3 rounded-lg;
+    @apply border border-pabps-gray-300 bg-white;
+    @apply text-pabps-gray-900 placeholder:text-pabps-gray-400;
+    @apply focus:outline-none focus:ring-2 focus:ring-pabps-blue-600 focus:border-pabps-blue-600;
+    @apply transition-colors duration-200;
+    @apply disabled:bg-pabps-gray-50 disabled:text-pabps-gray-400 disabled:cursor-not-allowed;
+  }
+
+  .form-label {
+    @apply block text-sm font-semibold text-pabps-gray-700 mb-1.5;
+  }
+
+  .form-error {
+    @apply text-sm text-red-600 mt-1 flex items-center gap-1;
+  }
+
+  /* Fil d'Ariane */
+  .breadcrumb-item {
+    @apply text-sm text-pabps-gray-500 hover:text-pabps-navy transition-colors;
+  }
+
+  .breadcrumb-current {
+    @apply text-sm font-medium text-pabps-navy;
+  }
+
+  /* Tableau institutionnel */
+  .table-institutional {
+    @apply w-full text-sm;
+  }
+
+  .table-institutional th {
+    @apply bg-pabps-navy text-white font-semibold px-4 py-3 text-left;
+  }
+
+  .table-institutional td {
+    @apply px-4 py-3 border-b border-pabps-gray-200;
+  }
+
+  .table-institutional tr:nth-child(even) td {
+    @apply bg-pabps-gray-50;
+  }
+
+  /* Prose rich text */
+  .prose-institutional {
+    @apply prose prose-slate max-w-none;
+    @apply prose-headings:text-pabps-navy-800 prose-headings:font-semibold;
+    @apply prose-a:text-pabps-blue-800 prose-a:font-medium prose-a:no-underline hover:prose-a:underline;
+    @apply prose-strong:text-pabps-navy-700 prose-strong:font-semibold;
+    @apply prose-blockquote:border-pabps-gold prose-blockquote:text-pabps-gray-700;
+  }
+}
+
+/* ─── Utilitaires ────────────────────────────────────────────────────────────── */
+@layer utilities {
+  /* Texte dégradé institution */
+  .text-gradient-navy {
+    background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-blue) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Fond dégradé */
+  .bg-gradient-hero {
+    background: linear-gradient(
+      135deg,
+      var(--color-navy) 0%,
+      #0D3567 50%,
+      var(--color-blue) 100%
+    );
+  }
+
+  .bg-gradient-section {
+    background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+  }
+
+  /* Barre latérale dorée */
+  .border-l-gold {
+    border-left: 3px solid var(--color-gold);
+  }
+
+  /* Animation entrée */
+  .animate-fade-in-up {
+    animation: fadeInUp 0.5s ease-out both;
+  }
+
+  @keyframes fadeInUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* ── Effet vague hero ── */
+  .wave {
+    animation: waveMove linear infinite;
+    transform-origin: center bottom;
+  }
+  .wave-1 { animation-duration: 7s; }
+  .wave-2 { animation-duration: 11s; animation-direction: reverse; }
+  .wave-3 { animation-duration: 9s; animation-delay: -3s; }
+
+  @keyframes waveMove {
+    0%   { transform: translateX(0); }
+    50%  { transform: translateX(-25%); }
+    100% { transform: translateX(0); }
+  }
+
+  /* Masquer scrollbar mais garder fonctionnalité */
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* ─── Print styles ───────────────────────────────────────────────────────────── */
+@media print {
+  header, footer, nav, .no-print {
+    display: none !important;
+  }
+
+  body {
+    font-size: 12pt;
+    color: black;
+    background: white;
+  }
+
+  a[href]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.8em;
+    color: #666;
+  }
+}

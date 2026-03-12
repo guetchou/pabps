@@ -1,0 +1,139 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+    <h1 style="margin:0;">Dashboard SLA — Services en ligne</h1>
+    <div style="display:flex; gap:8px;">
+      <a href="{% url 'admin:eservices_servicerequest_changelist' %}" class="button">Liste demandes</a>
+      <a href="{% url 'admin:eservices_servicerequest_export_csv' %}{% if export_query_string %}?{{ export_query_string }}{% endif %}" class="button">Exporter CSV</a>
+    </div>
+  </div>
+
+  <form method="get" style="background:#fff; border:1px solid #ddd; padding:12px; margin-bottom:18px;">
+    <div style="display:grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap:10px;">
+      <label>
+        Service
+        <select name="service_code" style="width:100%;">
+          <option value="">Tous</option>
+          {% for svc in service_types %}
+            <option value="{{ svc.code }}" {% if selected_service == svc.code %}selected{% endif %}>{{ svc.title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Statut
+        <select name="status" style="width:100%;">
+          <option value="">Tous</option>
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Canal
+        <select name="source_channel" style="width:100%;">
+          <option value="">Tous</option>
+          {% for value, label in source_choices %}
+            <option value="{{ value }}" {% if selected_source == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Date de début
+        <input type="date" name="date_from" value="{{ selected_date_from }}" style="width:100%;">
+      </label>
+      <label>
+        Date de fin
+        <input type="date" name="date_to" value="{{ selected_date_to }}" style="width:100%;">
+      </label>
+    </div>
+    <div style="margin-top:10px; display:flex; gap:8px;">
+      <button type="submit" class="button default">Filtrer</button>
+      <a href="{% url 'admin:eservices_servicerequest_dashboard' %}" class="button">Réinitialiser</a>
+    </div>
+  </form>
+
+  <div style="display:grid; grid-template-columns: repeat(3, minmax(180px, 1fr)); gap:10px; margin-bottom:18px;">
+    <div style="border:1px solid #ddd; background:#fff; padding:12px;">
+      <div style="font-size:12px; color:#666;">Total dossiers</div>
+      <div style="font-size:28px; font-weight:700;">{{ total_requests }}</div>
+    </div>
+    <div style="border:1px solid #ddd; background:#fff; padding:12px;">
+      <div style="font-size:12px; color:#666;">Dossiers ouverts</div>
+      <div style="font-size:28px; font-weight:700;">{{ open_requests }}</div>
+    </div>
+    <div style="border:1px solid #ddd; background:#fff; padding:12px;">
+      <div style="font-size:12px; color:#666;">SLA en retard</div>
+      <div style="font-size:28px; font-weight:700; color:#b42318;">{{ overdue_requests }}</div>
+    </div>
+    <div style="border:1px solid #ddd; background:#fff; padding:12px;">
+      <div style="font-size:12px; color:#666;">Approuvées</div>
+      <div style="font-size:28px; font-weight:700; color:#067647;">{{ approved_requests }}</div>
+    </div>
+    <div style="border:1px solid #ddd; background:#fff; padding:12px;">
+      <div style="font-size:12px; color:#666;">Rejetées</div>
+      <div style="font-size:28px; font-weight:700; color:#b42318;">{{ rejected_requests }}</div>
+    </div>
+    <div style="border:1px solid #ddd; background:#fff; padding:12px;">
+      <div style="font-size:12px; color:#666;">Clôturées</div>
+      <div style="font-size:28px; font-weight:700;">{{ closed_requests }}</div>
+    </div>
+  </div>
+
+  <h2>Dossiers en retard SLA</h2>
+  <div style="background:#fff; border:1px solid #ddd; margin-bottom:18px;">
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="background:#f8f8f8;">
+          <th style="text-align:left; padding:8px;">Référence</th>
+          <th style="text-align:left; padding:8px;">Service</th>
+          <th style="text-align:left; padding:8px;">Statut</th>
+          <th style="text-align:left; padding:8px;">Demandeur</th>
+          <th style="text-align:left; padding:8px;">Échéance</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in overdue_list %}
+          <tr>
+            <td style="padding:8px;"><a href="{% url 'admin:eservices_servicerequest_change' item.id %}">{{ item.reference }}</a></td>
+            <td style="padding:8px;">{{ item.service_type.title }}</td>
+            <td style="padding:8px;">{{ item.get_status_display }}</td>
+            <td style="padding:8px;">{{ item.requester_full_name }}</td>
+            <td style="padding:8px;">{{ item.due_at|date:"d/m/Y H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" style="padding:10px;">Aucun dossier en retard.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Derniers dossiers</h2>
+  <div style="background:#fff; border:1px solid #ddd;">
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="background:#f8f8f8;">
+          <th style="text-align:left; padding:8px;">Référence</th>
+          <th style="text-align:left; padding:8px;">Service</th>
+          <th style="text-align:left; padding:8px;">Statut</th>
+          <th style="text-align:left; padding:8px;">Demandeur</th>
+          <th style="text-align:left; padding:8px;">Soumis le</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in recent_requests %}
+          <tr>
+            <td style="padding:8px;"><a href="{% url 'admin:eservices_servicerequest_change' item.id %}">{{ item.reference }}</a></td>
+            <td style="padding:8px;">{{ item.service_type.title }}</td>
+            <td style="padding:8px;">{{ item.get_status_display }}</td>
+            <td style="padding:8px;">{{ item.requester_full_name }}</td>
+            <td style="padding:8px;">{{ item.submitted_at|date:"d/m/Y H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" style="padding:10px;">Aucun dossier.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

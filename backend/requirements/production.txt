@@ -1,0 +1,11 @@
+# =============================================================================
+# PABPS — Dépendances de production
+# =============================================================================
+-r base.txt
+
+# --- Email (Anymail — configurer le backend selon le provider) -----------
+django-anymail==12.0
+
+# --- Monitoring & logs ----------------------------------------------------
+sentry-sdk[django]==2.19.2
+django-structlog==9.0.0

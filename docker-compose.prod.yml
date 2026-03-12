@@ -1,0 +1,35 @@
+# =============================================================================
+# PABPS — Overrides pour l'environnement de PRODUCTION
+# Usage : docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# =============================================================================
+
+services:
+
+  backend:
+    build:
+      target: production
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+
+  frontend:
+    build:
+      target: production
+    environment:
+      NODE_ENV: production
+    deploy:
+      replicas: 2
+
+  # En production, le port MinIO Console n'est pas exposé
+  minio:
+    ports: []
+
+  db:
+    deploy:
+      restart_policy:
+        condition: on-failure
